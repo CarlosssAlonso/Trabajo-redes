@@ -11,12 +11,11 @@
 #include <netdb.h>
 
 #define PUERTO      17278   /* el mismo que el servidor */
-#define TAM_BUFFER  4096
-#define MAX_LINEA   516
+#define TAM_BUFFER 65507
 #define TIMEOUT     5       /* UDP: segundos esperando respuesta */
 #define REINTENTOS  3       /* UDP: veces que se reenvía */
 
-/* ---------- Prototipos (arriba, para que el orden de las funciones dé igual) ---------- */
+
 int  resolver_servidor(char *nombre, struct sockaddr_in *servaddr);
 void clienteTCP(char *servidor, struct sockaddr_in servaddr, char *fich_ordenes);
 int  conectar_tcp(struct sockaddr_in servaddr);
@@ -111,10 +110,10 @@ void clienteTCP(char *servidor, struct sockaddr_in servaddr, char *fich_ordenes)
     socklen_t addrlen = sizeof(myaddr);
     char nombre_salida[32];
     FILE *fsal, *ford;
-    char linea[MAX_LINEA + 2];
-    char peticion[TAM_BUFFER];
-    char cabecera[MAX_LINEA + 1];
-    char cuerpo[TAM_BUFFER];
+    char linea[TAM_BUFFER + 3];
+    char peticion[TAM_BUFFER + 1];
+    char cabecera[TAM_BUFFER + 1];
+    char cuerpo[TAM_BUFFER + 1];
     int cerrar, conexion_rota;
     int longitud, leidos, n, r;
 
@@ -191,8 +190,13 @@ void clienteTCP(char *servidor, struct sockaddr_in servaddr, char *fich_ordenes)
         /* 4.5 Leer el cuerpo: exactamente 'longitud' bytes */
         if (!conexion_rota) {
             fprintf(fsal, "\n");
-            if (longitud > TAM_BUFFER - 1)
-                longitud = TAM_BUFFER - 1;
+            if (longitud < 0 || longitud > TAM_BUFFER)
+            {
+                fprintf(fsal, "Longitud de respuesta invalida\n");
+                close(s);
+                s = -1;
+                continue;
+            }
             leidos = 0;
             while (leidos < longitud) {
                 n = recv(s, cuerpo + leidos, longitud - leidos, 0);
@@ -239,9 +243,9 @@ void clienteUDP(char *servidor, struct sockaddr_in servaddr, char *fich_ordenes)
     struct sigaction vec;
     char nombre_salida[32];
     FILE *fsal, *ford;
-    char linea[MAX_LINEA + 2];
-    char peticion[TAM_BUFFER];
-    char buffer[TAM_BUFFER];
+    char linea[TAM_BUFFER + 3];
+    char peticion[TAM_BUFFER + 1];
+    char buffer[TAM_BUFFER + 1];
     int cerrar, intento, recibido, cc;
 
     /* 1. Crear el socket UDP */
@@ -312,8 +316,7 @@ void clienteUDP(char *servidor, struct sockaddr_in servaddr, char *fich_ordenes)
 
             alarm(TIMEOUT);
             fromlen = sizeof(from);
-            cc = recvfrom(s, buffer, TAM_BUFFER - 1, 0,
-                          (struct sockaddr *)&from, &fromlen);
+            cc = recvfrom(s, buffer, TAM_BUFFER, 0,(struct sockaddr *)&from, &fromlen);
 
             if (cc == -1) {
                 if (errno == EINTR) {           /* saltó la alarma */
@@ -357,32 +360,45 @@ void clienteUDP(char *servidor, struct sockaddr_in servaddr, char *fich_ordenes)
    Devuelve -1 si la línea está vacía o mal formada. */
 int construir_peticion(char *linea, char *servidor, char *peticion, int *cerrar)
 {
-    char metodo[MAX_LINEA], ruta[MAX_LINEA], flag[8];
+    char metodo[TAM_BUFFER + 1];
+    char ruta[TAM_BUFFER + 1];
+    char flag[8];
     int n;
+    int longitud;
 
     *cerrar = 0;
 
-    /* 1. Quitar el \n (y el \r de Windows) del final */
+    // Quitar el CR-LF de la orden
     linea[strcspn(linea, "\r\n")] = '\0';
 
-    /* 2. Separar la línea en sus palabras */
-    n = sscanf(linea, "%s %s %7s", metodo, ruta, flag);
+    // Separar los campos
+    n = sscanf(linea, "%65507s %65507s %7s",metodo, ruta, flag);
+
     if (n < 2)
-        return -1;                       /* línea vacía o incompleta */
+        return -1;
 
-    /* 3. Primera línea + Host */
-    sprintf(peticion, "%s %s HTTP/1.1\r\nHost: %s\r\n", metodo, ruta, servidor);
+    // Determinar la cabecera Connection
+    char *connection = "";
 
-    /* 4. Cabecera Connection según el flag */
-    if (n == 3 && strcmp(flag, "k") == 0)
-        strcat(peticion, "Connection: keep-alive\r\n");
+    if (n == 3 && strcmp(flag, "k") == 0) {
+        connection = "Connection: keep-alive\r\n";
+    }
     else if (n == 3 && strcmp(flag, "c") == 0) {
-        strcat(peticion, "Connection: close\r\n");
+        connection = "Connection: close\r\n";
         *cerrar = 1;
     }
 
-    /* 5. Línea vacía: fin de la petición */
-    strcat(peticion, "\r\n");
+    // Construir la peticion completa
+    longitud = snprintf(peticion, TAM_BUFFER + 1,"%s %s HTTP/1.1\r\n"
+                        "Host: %s\r\n"
+                        "%s"
+                        "\r\n",
+                        metodo, ruta, servidor, connection);
+
+    // Comprobar el tamaño total
+    if (longitud < 0 || longitud > TAM_BUFFER)
+        return -1;
+
     return 0;
 }
 
