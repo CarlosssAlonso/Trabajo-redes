@@ -13,8 +13,7 @@
 #include <unistd.h>
 
 #define PUERTO 17278    // puerto donde escuchara el servidor
-#define TAM_BUFFER 2048 // para guardar una peticion o respuesta entera en html
-#define MAX_LINEA 516   // protocolo no puede pasar de 516 bytes por linea
+#define TAM_BUFFER 65507 // tam maximo buffer corregido
 int FIN = 0;
 int procesarHTTP(char peticion[TAM_BUFFER], char respuesta[TAM_BUFFER]);
 void serverUDP(int s, char peticion[TAM_BUFFER],
@@ -27,7 +26,7 @@ void finalizar() { FIN = 1; };
 int main(int argc, char *argv[]) {
   fd_set readmask;
   int ls_TCP, s_mayor, num_fds, s_TCP, cc;
-  char buffer[TAM_BUFFER];
+  char buffer[TAM_BUFFER + 1]; // + \0
   struct sockaddr_in infoSocket;
   // sigaction
   socklen_t addrlen;
@@ -174,8 +173,7 @@ int main(int argc, char *argv[]) {
         // si ha sido el UDP
         if (FD_ISSET(ls_UDP, &readmask)) {
           // recibe / acepta del cliente
-          cc = recvfrom(ls_UDP, buffer, TAM_BUFFER - 1, 0,
-                        (struct sockaddr *)&clientaddr_in, &addrlen);
+          cc = recvfrom(ls_UDP, buffer, TAM_BUFFER, 0,(struct sockaddr *)&clientaddr_in, &addrlen);
           if (cc == -1) {
             perror(argv[0]);
             printf("%s: error en la aceptacion del cliente usando udp",
@@ -250,7 +248,7 @@ void serverTCP(int s, struct sockaddr_in clientaddr_in) {
 
       cerrar = 1;
     }
-    char peticion[TAM_BUFFER];
+    char peticion[TAM_BUFFER +1];
     peticion[0] = '\0';
 
     int total = 0;
@@ -304,40 +302,35 @@ void serverTCP(int s, struct sockaddr_in clientaddr_in) {
 }
 
 int procesarHTTP(char peticion[TAM_BUFFER], char respuesta[TAM_BUFFER]) {
-  char metodo[MAX_LINEA];
-  char recurso[MAX_LINEA] = "";
-  char version[MAX_LINEA];
-  char ruta[MAX_LINEA + 10];
+  char metodo[TAM_BUFFER + 1];
+  char recurso[TAM_BUFFER + 1] = "";
+  char version[TAM_BUFFER + 1];
+  char ruta[TAM_BUFFER + 10];
 
   char cuerpo[TAM_BUFFER];
   char *estado;
 
-  int contador = 0;
+
   int cerrar = 0;
   int longitud_cuerpo = 0;
   int longitud_cabecera = 0;
 
-  for (int i = 0; peticion[i] != '\0'; i++) {
-    contador++;
-
-    if (contador > MAX_LINEA) {
-      return -1;
+  for (int i = 0; peticion[i] != '\0'; i++)
+  {
+    if (peticion[i] == '\n')
+    {
+        if (i == 0 || peticion[i - 1] != '\r')
+        {
+            return -1;
+        }
     }
-
-    if (peticion[i] == '\n') {
-      if (i == 0 || peticion[i - 1] != '\r') {
-        return -1;
-      }
-
-      contador = 0;
-    }
-  }
+}
 
   if (strstr(peticion, "Connection: close") != NULL) {
     cerrar = 1;
   }
   // divide la peticion segun cada campo
-  int campos = sscanf(peticion, "%515s %515s %515s", metodo, recurso, version);
+  int campos = sscanf(peticion, "%65507s %65507s %65507s", metodo, recurso, version);
   // si hay algun error en la peticion si no es la misma version http
   if (campos != 3 || strcmp(metodo, "GET") != 0 ||
       strcmp(version, "HTTP/1.1") != 0) {
