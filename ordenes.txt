@@ -1,0 +1,4 @@
+GET /index.html
+GET /docencia.html k
+GET /ejemplo1.html
+DAME /index.htm
