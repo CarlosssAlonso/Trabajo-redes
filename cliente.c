@@ -3,7 +3,7 @@
 ** Fichero: cliente.c
 ** Autores:
 ** Carlos Alonso Topciov Puerto DNI 70831882R
-** Ignacio Blanco Díaz DNI tuDNI
+** Ignacio Blanco Díaz DNI 49838274B
 */
 #include <stdio.h>
 #include <stdlib.h>
