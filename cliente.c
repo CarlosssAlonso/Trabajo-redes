@@ -1,3 +1,10 @@
+/*
+
+** Fichero: servidor.c
+** Autores:
+** Carlos Alonso Topciov Puerto DNI 70831882R
+** Ignacio Blanco Díaz DNI tuDNI
+*/
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
