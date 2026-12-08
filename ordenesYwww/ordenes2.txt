@@ -1,4 +1,0 @@
-GET /index.html c
-HOLA /docencia.html c
-GET /ejemplo1.html c
-GAT /ejemplo2.html c
