@@ -1,6 +1,6 @@
 /*
 
-** Fichero: servidor.c
+** Fichero: cliente.c
 ** Autores:
 ** Carlos Alonso Topciov Puerto DNI 70831882R
 ** Ignacio Blanco Díaz DNI tuDNI
