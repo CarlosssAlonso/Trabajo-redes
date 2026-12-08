@@ -3,7 +3,7 @@
 ** Fichero: servidor.c
 ** Autores:
 ** Carlos Alonso Topciov Puerto DNI 70831882R
-** Ignacio Blanco Díaz DNI tuDNI
+** Ignacio Blanco Díaz DNI 49838274B
 */
 #include <arpa/inet.h>
 #include <errno.h>
